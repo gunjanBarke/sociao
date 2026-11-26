@@ -26,6 +26,11 @@ function App() {
   const [feedError, setFeedError] = useState("");
   const [updatingLikes, setUpdatingLikes] = useState([]);
 
+  const [profile, setProfile] = useState(null);
+  const [profilePosts, setProfilePosts] = useState([]);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  
   const validEmail =
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -139,6 +144,31 @@ function App() {
       setLoading(false);
     }
   }
+
+
+const loadProfile = async () => {
+  setProfileLoading(true);
+  setProfileError("");
+
+  try {
+    const response = await fetch(`${API_URL}/posts/profile/me`, {
+      credentials: "include"
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Could not load profile.");
+    }
+
+    setProfile(data.profile);
+    setProfilePosts(data.posts);
+  } catch (error) {
+    setProfileError(error.message);
+  } finally {
+    setProfileLoading(false);
+  }
+};
 
   async function handleLogout() {
     setError("");
@@ -341,6 +371,63 @@ function App() {
 )}
 
 
+{activePage === "profile" ? (
+  <main className="profile-container">
+    {profileLoading ? (
+      <p>Loading profile...</p>
+    ) : profileError ? (
+      <p className="error-message">{profileError}</p>
+    ) : profile ? (
+      <>
+        <section className="profile-header">
+          <div className="profile-avatar">
+            {profile.username.charAt(0).toUpperCase()}
+          </div>
+
+          <div>
+            <h2>@{profile.username}</h2>
+            <p>{profile.email}</p>
+            <p>{profile.bio || "No bio added yet."}</p>
+          </div>
+        </section>
+
+        <div className="profile-stats">
+          <div>
+            <strong>{profilePosts.length}</strong>
+            <span>Posts</span>
+          </div>
+        </div>
+
+        <h3>Your Posts</h3>
+
+        {profilePosts.length === 0 ? (
+          <p>You haven't shared any posts yet.</p>
+        ) : (
+          <div className="profile-post-grid">
+            {profilePosts.map(post => (
+              <article className="profile-post" key={post.id}>
+                {post.image_url ? (
+                  <img src={post.image_url} alt="Your post" />
+                ) : (
+                  <div className="profile-post-caption">
+                    {post.caption}
+                  </div>
+                )}
+                <p>{post.caption}</p>
+                <small>❤️ {post.likes_count}</small>
+              </article>
+            ))}
+          </div>
+        )}
+      </>
+    ) : null}
+  </main>
+) : (
+  <main>
+    {/* Keep your existing feed JSX here */}
+  </main>
+)}
+
       <section className="feed-container">
         <h2>Home Feed</h2>
 
@@ -388,6 +475,26 @@ function App() {
                 <span>{post.likes_count}</span>
               </button>
             </div>
+
+<nav className="bottom-nav">
+  <button
+    className={activePage === "feed" ? "active" : ""}
+    onClick={() => setActivePage("feed")}
+  >
+    🏠 <span>Home</span>
+  </button>
+
+  <button
+    className={activePage === "profile" ? "active" : ""}
+    onClick={() => {
+      setActivePage("profile");
+      loadProfile();
+    }}
+  >
+    👤 <span>Profile</span>
+  </button>
+</nav>
+
           </article>
         ))}
       </section>
