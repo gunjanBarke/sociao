@@ -1,4 +1,8 @@
 
+// ======================================================
+// 1. IMPORTS AND API CONFIGURATION
+// ======================================================
+
 import { useEffect, useState } from "react";
 import "./App.css";
 import CreatePost from "./CreatePost";
@@ -6,13 +10,32 @@ import CreatePost from "./CreatePost";
 const API_URL = "http://localhost:5000/api";
 
 function App() {
+
+  // ======================================================
+  // 2. AUTHENTICATION AND PAGE STATES
+  // ======================================================
+
   const [user, setUser] = useState(null);
   const [authChecking, setAuthChecking] = useState(true);
 
   const [isSignup, setIsSignup] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  // Controls which screen is visible
   const [activePage, setActivePage] = useState("feed");
+
+  // ======================================================
+  // 3. PROFILE STATES
+  // ======================================================
+
+  const [profile, setProfile] = useState(null);
+  const [profilePosts, setProfilePosts] = useState([]);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState("");
+
+  // ======================================================
+  // 4. LOGIN AND SIGNUP FORM STATES
+  // ======================================================
 
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -21,16 +44,19 @@ function App() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  // ======================================================
+  // 5. FEED AND LIKE STATES
+  // ======================================================
+
   const [posts, setPosts] = useState([]);
   const [feedLoading, setFeedLoading] = useState(false);
   const [feedError, setFeedError] = useState("");
   const [updatingLikes, setUpdatingLikes] = useState([]);
 
-  const [profile, setProfile] = useState(null);
-  const [profilePosts, setProfilePosts] = useState([]);
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileError, setProfileError] = useState("");
-  
+  // ======================================================
+  // 6. FORM VALIDATION
+  // ======================================================
+
   const validEmail =
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
@@ -41,7 +67,68 @@ function App() {
     ? validUsername && validEmail && validPassword
     : validEmail && password.length > 0;
 
-  // Restore session after page refresh
+  // ======================================================
+  // 7. LOAD FEED FROM THE DATABASE
+  // ======================================================
+
+  async function loadFeed() {
+    setFeedLoading(true);
+    setFeedError("");
+
+    try {
+      const response = await fetch(`${API_URL}/posts`, {
+        credentials: "include"
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not load feed.");
+      }
+
+      setPosts(data.posts);
+    } catch (error) {
+      setFeedError(error.message);
+    } finally {
+      setFeedLoading(false);
+    }
+  }
+
+  // ======================================================
+  // 8. LOAD LOGGED-IN USER'S PROFILE FROM THE DATABASE
+  // ======================================================
+
+  async function loadProfile() {
+    setProfileLoading(true);
+    setProfileError("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/posts/profile/me`,
+        {
+          credentials: "include"
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Could not load profile.");
+      }
+
+      setProfile(data.profile);
+      setProfilePosts(data.posts);
+    } catch (error) {
+      setProfileError(error.message);
+    } finally {
+      setProfileLoading(false);
+    }
+  }
+
+  // ======================================================
+  // 9. RESTORE LOGIN SESSION AFTER PAGE REFRESH
+  // ======================================================
+
   useEffect(() => {
     async function restoreSession() {
       try {
@@ -63,38 +150,21 @@ function App() {
     restoreSession();
   }, []);
 
-  // Load feed whenever an authenticated user is available
+  // ======================================================
+  // 10. LOAD FEED WHEN USER IS LOGGED IN
+  // ======================================================
+
   useEffect(() => {
-    if (!user) {
+    if (user) {
+      loadFeed();
+    } else {
       setPosts([]);
-      return;
     }
-
-    async function loadFeed() {
-      setFeedLoading(true);
-      setFeedError("");
-
-      try {
-        const response = await fetch(`${API_URL}/posts`, {
-          credentials: "include"
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Could not load feed.");
-        }
-
-        setPosts(data.posts);
-      } catch (error) {
-        setFeedError(error.message);
-      } finally {
-        setFeedLoading(false);
-      }
-    }
-
-    loadFeed();
   }, [user]);
+
+  // ======================================================
+  // 11. CHANGE BETWEEN LOGIN AND SIGNUP
+  // ======================================================
 
   function changeMode(signup) {
     setIsSignup(signup);
@@ -105,6 +175,10 @@ function App() {
     setShowPassword(false);
   }
 
+  // ======================================================
+  // 12. HANDLE LOGIN AND SIGNUP
+  // ======================================================
+
   async function handleSubmit(e) {
     e.preventDefault();
     setError("");
@@ -114,7 +188,9 @@ function App() {
     setLoading(true);
 
     try {
-      const endpoint = isSignup ? "/auth/signup" : "/auth/login";
+      const endpoint = isSignup
+        ? "/auth/signup"
+        : "/auth/login";
 
       const response = await fetch(`${API_URL}${endpoint}`, {
         method: "POST",
@@ -136,6 +212,7 @@ function App() {
       }
 
       setUser(data.user);
+      setActivePage("feed");
       setPassword("");
       setError("");
     } catch (error) {
@@ -145,30 +222,9 @@ function App() {
     }
   }
 
-
-const loadProfile = async () => {
-  setProfileLoading(true);
-  setProfileError("");
-
-  try {
-    const response = await fetch(`${API_URL}/posts/profile/me`, {
-      credentials: "include"
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Could not load profile.");
-    }
-
-    setProfile(data.profile);
-    setProfilePosts(data.posts);
-  } catch (error) {
-    setProfileError(error.message);
-  } finally {
-    setProfileLoading(false);
-  }
-};
+  // ======================================================
+  // 13. HANDLE LOGOUT
+  // ======================================================
 
   async function handleLogout() {
     setError("");
@@ -186,11 +242,18 @@ const loadProfile = async () => {
       }
 
       setUser(null);
+      setProfile(null);
+      setProfilePosts([]);
+      setActivePage("feed");
       changeMode(false);
     } catch (error) {
       setError(error.message);
     }
   }
+
+  // ======================================================
+  // 14. HANDLE LIKE AND UNLIKE
+  // ======================================================
 
   async function handleLike(post) {
     if (updatingLikes.includes(post.id)) return;
@@ -234,6 +297,22 @@ const loadProfile = async () => {
     }
   }
 
+  // ======================================================
+  // 15. HANDLE SUCCESSFUL POST CREATION
+  // ======================================================
+
+  async function handlePostCreated() {
+    // Reload posts from the database after creating a post
+    await loadFeed();
+
+    // Return to the home feed
+    setActivePage("feed");
+  }
+
+  // ======================================================
+  // 16. SHOW LOADING SCREEN WHILE RESTORING SESSION
+  // ======================================================
+
   if (authChecking) {
     return (
       <main className="auth-page">
@@ -242,14 +321,20 @@ const loadProfile = async () => {
     );
   }
 
-  // LOGIN / SIGNUP SCREEN
+  // ======================================================
+  // 17. LOGIN AND SIGNUP SCREEN
+  // ======================================================
+
   if (!user) {
     return (
       <main className="auth-page">
         <section className="auth-card">
+
           <div className="brand">sociao.</div>
 
-          <h2>{isSignup ? "Create your account" : "Welcome back"}</h2>
+          <h2>
+            {isSignup ? "Create your account" : "Welcome back"}
+          </h2>
 
           <p className="subtitle">
             {isSignup
@@ -258,9 +343,12 @@ const loadProfile = async () => {
           </p>
 
           <form onSubmit={handleSubmit}>
+
+            {/* Username field - only visible during signup */}
             {isSignup && (
               <div className="form-group">
                 <label>Username</label>
+
                 <input
                   value={username}
                   onChange={(e) => {
@@ -272,8 +360,10 @@ const loadProfile = async () => {
               </div>
             )}
 
+            {/* Email field */}
             <div className="form-group">
               <label>Email address</label>
+
               <input
                 type="email"
                 value={email}
@@ -285,6 +375,7 @@ const loadProfile = async () => {
               />
             </div>
 
+            {/* Password field with show/hide option */}
             <div className="form-group">
               <label>Password</label>
 
@@ -309,8 +400,14 @@ const loadProfile = async () => {
               </div>
             </div>
 
-            {error && <div className="error-message">{error}</div>}
+            {/* Authentication error */}
+            {error && (
+              <div className="error-message">
+                {error}
+              </div>
+            )}
 
+            {/* Submit button */}
             <button
               type="submit"
               className="submit-btn"
@@ -322,8 +419,10 @@ const loadProfile = async () => {
                   ? "Create Account"
                   : "Login"}
             </button>
+
           </form>
 
+          {/* Switch between login and signup */}
           <div className="switch-auth">
             {isSignup
               ? "Already have an account?"
@@ -333,173 +432,242 @@ const loadProfile = async () => {
               {isSignup ? "Log in" : "Create Account"}
             </button>
           </div>
+
         </section>
       </main>
     );
   }
 
-  // HOME FEED
+  // ======================================================
+  // 18. MAIN AUTHENTICATED APP LAYOUT
+  // ======================================================
+
   return (
-    
     <main className="feed-page">
+
+      {/* Top header */}
       <header className="feed-header">
+
         <h1 className="brand">sociao.</h1>
-        <button onClick={() => setActivePage("create")}>
-           + Create Post
-        </button>
+
+
         <div className="header-user">
           <span>@{user.username}</span>
-          <button onClick={handleLogout}>Log out</button>
+
+          <button onClick={handleLogout}>
+            Log out
+          </button>
         </div>
+
       </header>
 
+      {/* ==================================================
+          19. HOME FEED SCREEN
+          ================================================== */}
 
-{activePage === "create" ? (
-  <CreatePost
-    onCancel={() => setActivePage("feed")}
-    onCreated={() => {
-      setPosts((currentPosts) => [newPost, ...currentPosts]);
-      setActivePage("feed");
-      // The feed will be refreshed in the next step.
-    }}
-  />
-) : (
-  // Keep your existing feed JSX here
-  <main className="feed-container">
-    {/* Your existing feed content */}
-  </main>
-)}
+      {activePage === "feed" && (
+        <section className="feed-container">
 
+          <h2>Home Feed</h2>
 
-{activePage === "profile" ? (
-  <main className="profile-container">
-    {profileLoading ? (
-      <p>Loading profile...</p>
-    ) : profileError ? (
-      <p className="error-message">{profileError}</p>
-    ) : profile ? (
-      <>
-        <section className="profile-header">
-          <div className="profile-avatar">
-            {profile.username.charAt(0).toUpperCase()}
-          </div>
+          {feedLoading && (
+            <p>Loading posts...</p>
+          )}
 
-          <div>
-            <h2>@{profile.username}</h2>
-            <p>{profile.email}</p>
-            <p>{profile.bio || "No bio added yet."}</p>
-          </div>
-        </section>
+          {feedError && (
+            <div className="error-message">
+              {feedError}
+            </div>
+          )}
 
-        <div className="profile-stats">
-          <div>
-            <strong>{profilePosts.length}</strong>
-            <span>Posts</span>
-          </div>
-        </div>
+          {!feedLoading && !feedError && posts.length === 0 && (
+            <p>No posts yet. Be the first to share something!</p>
+          )}
 
-        <h3>Your Posts</h3>
+          {/* Display posts received from the backend */}
+          {posts.map((post) => (
+            <article className="post-card" key={post.id}>
 
-        {profilePosts.length === 0 ? (
-          <p>You haven't shared any posts yet.</p>
-        ) : (
-          <div className="profile-post-grid">
-            {profilePosts.map(post => (
-              <article className="profile-post" key={post.id}>
-                {post.image_url ? (
-                  <img src={post.image_url} alt="Your post" />
-                ) : (
-                  <div className="profile-post-caption">
-                    {post.caption}
-                  </div>
-                )}
-                <p>{post.caption}</p>
-                <small>❤️ {post.likes_count}</small>
-              </article>
-            ))}
-          </div>
-        )}
-      </>
-    ) : null}
-  </main>
-) : (
-  <main>
-    {/* Keep your existing feed JSX here */}
-  </main>
-)}
+              <div className="post-author">
 
-      <section className="feed-container">
-        <h2>Home Feed</h2>
+                <div className="avatar">
+                  {post.author_username?.[0]?.toUpperCase()}
+                </div>
 
-        {feedLoading && <p>Loading posts...</p>}
+                <strong>@{post.author_username}</strong>
 
-        {feedError && (
-          <div className="error-message">
-            {feedError}
-          </div>
-        )}
-
-        {!feedLoading && !feedError && posts.length === 0 && (
-          <p>No posts yet. Be the first to share something!</p>
-        )}
-
-        {posts.map((post) => (
-          <article className="post-card" key={post.id}>
-            <div className="post-author">
-              <div className="avatar">
-                {post.author_username?.[0]?.toUpperCase()}
               </div>
 
-              <strong>@{post.author_username}</strong>
+              {/* Display post image when available */}
+              {post.image_url && (
+                <img
+                  className="post-image"
+                  src={post.image_url}
+                  alt={post.caption}
+                />
+              )}
+
+              <div className="post-content">
+
+                <p>{post.caption}</p>
+
+                {/* Like / Unlike button */}
+                <button
+                  className={`like-button ${
+                    post.liked_by_me ? "liked" : ""
+                  }`}
+                  disabled={updatingLikes.includes(post.id)}
+                  onClick={() => handleLike(post)}
+                >
+                  {post.liked_by_me ? "♥" : "♡"}
+
+                  <span>{post.likes_count}</span>
+                </button>
+
+              </div>
+
+            </article>
+          ))}
+
+        </section>
+      )}
+
+      {/* ==================================================
+          20. USER PROFILE SCREEN
+          ================================================== */}
+
+      {activePage === "profile" && (
+        <main className="profile-container">
+
+          {profileLoading ? (
+            <p>Loading profile...</p>
+          ) : profileError ? (
+            <div className="error-message">
+              {profileError}
             </div>
+          ) : profile ? (
+            <>
 
-            {post.image_url && (
-              <img
-                className="post-image"
-                src={post.image_url}
-                alt={post.caption}
-              />
-            )}
+              {/* Profile information */}
+              <section className="profile-header">
 
-            <div className="post-content">
-              <p>{post.caption}</p>
+                <div className="profile-avatar">
+                  {profile.username.charAt(0).toUpperCase()}
+                </div>
 
-              <button
-                className={`like-button ${
-                  post.liked_by_me ? "liked" : ""
-                }`}
-                disabled={updatingLikes.includes(post.id)}
-                onClick={() => handleLike(post)}
-              >
-                {post.liked_by_me ? "♥" : "♡"}
-                <span>{post.likes_count}</span>
-              </button>
-            </div>
+                <div>
+                  <h2>@{profile.username}</h2>
+                  <p>{profile.email}</p>
+                  <p>{profile.bio || "No bio added yet."}</p>
+                </div>
 
-<nav className="bottom-nav">
-  <button
-    className={activePage === "feed" ? "active" : ""}
-    onClick={() => setActivePage("feed")}
-  >
-    🏠 <span>Home</span>
-  </button>
+              </section>
 
-  <button
-    className={activePage === "profile" ? "active" : ""}
-    onClick={() => {
-      setActivePage("profile");
-      loadProfile();
-    }}
-  >
-    👤 <span>Profile</span>
-  </button>
-</nav>
+              {/* Profile post count */}
+              <div className="profile-stats">
+                <div>
+                  <strong>{profilePosts.length}</strong>
+                  <span>Posts</span>
+                </div>
+              </div>
 
-          </article>
-        ))}
-      </section>
+              {/* User's posts */}
+              <h3>Your Posts</h3>
+
+              {profilePosts.length === 0 ? (
+                <p>You haven't shared any posts yet.</p>
+              ) : (
+                <div className="profile-post-grid">
+
+                  {profilePosts.map((post) => (
+                    <article
+                      className="profile-post"
+                      key={post.id}
+                    >
+
+                      {post.image_url ? (
+                        <img
+                          src={post.image_url}
+                          alt={post.caption}
+                        />
+                      ) : (
+                        <div className="profile-post-caption">
+                          {post.caption}
+                        </div>
+                      )}
+
+                      <p>{post.caption}</p>
+
+                      <small>
+                        ❤️ {post.likes_count}
+                      </small>
+
+                    </article>
+                  ))}
+
+                </div>
+              )}
+
+            </>
+          ) : (
+            <p>Profile information is not available.</p>
+          )}
+
+        </main>
+      )}
+
+      {/* ==================================================
+          21. CREATE POST SCREEN
+          ================================================== */}
+
+      {activePage === "create" && (
+        <CreatePost
+          onCancel={() => setActivePage("feed")}
+          onCreated={handlePostCreated}
+        />
+      )}
+
+      {/* ==================================================
+          22. BOTTOM NAVIGATION
+          ================================================== */}
+
+      <nav className="bottom-nav">
+
+        {/* Home navigation button */}
+        <button
+          className={activePage === "feed" ? "active" : ""}
+          onClick={() => setActivePage("feed")}
+        >
+          🏠 <span>Home</span>
+        </button>
+
+        {/* Create post navigation button */}
+        <button
+          className={activePage === "create" ? "active" : ""}
+          onClick={() => setActivePage("create")}
+        >
+          ＋ <span>Create</span>
+        </button>
+
+        {/* Profile navigation button */}
+        <button
+          className={activePage === "profile" ? "active" : ""}
+          onClick={() => {
+            setActivePage("profile");
+            loadProfile();
+          }}
+        >
+          👤 <span>Profile</span>
+        </button>
+
+      </nav>
+
     </main>
   );
 }
+
+// ======================================================
+// 23. EXPORT APP COMPONENT
+// ======================================================
 
 export default App;
