@@ -23,5 +23,13 @@ console.log({
   posts: db.prepare("SELECT COUNT(*) AS count FROM posts").get().count,
   likes: db.prepare("SELECT COUNT(*) AS count FROM likes").get().count
 });
+console.log("\n--- LIKES ---");
+
+console.table(
+  db.prepare(`
+    SELECT user_id, post_id, created_at
+    FROM likes
+  `).all()
+);
 
 db.close();
